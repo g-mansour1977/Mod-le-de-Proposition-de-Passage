@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Propositions de passage — Modèle (Interactif)</title>
+
+  <!-- Styles de base (bleu/blanc) -->
+  <style>
+    :root{
+      --brand:#1e3a8a; /* bleu profond */
+      --ink:#0b1631;
+      --muted:#64748b;
+      --ring:#93c5fd;
+      --row:#f8fafc;
+      --bg:#ffffff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+
+    .wrapper{max-width:1200px;margin:0 auto;padding:18px}
+
+    /* En-tête administratif séparé du tableau */
+    .header{border-bottom:3px solid var(--brand);padding-bottom:10px;margin-bottom:12px}
+    .grid{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid > label{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
+    .grid input{padding:8px;border:1px solid #cbd5e1;border-radius:8px}
+
+    .title{font-size:22px;font-weight:800;margin-bottom:8px;color:var(--brand)}
+    .meta{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:#1f2937}
+
+    /* Barre d'outils */
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+    .btn{background:var(--brand);color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:#0ea5e9}
+    .btn.danger{background:#ef4444}
+    .btn.outline{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+    .search{flex:1;min-width:200px}
+    .search input{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px}
+
+    /* Tableau */
+    .table-wrap{overflow:auto;border:1px solid #e5e7eb;border-radius:12px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    thead th{position:sticky;top:0;background:#e5ecff;border:1px solid var(--ring);padding:8px;white-space:nowrap}
+    td{border:1px solid #e5e7eb;padding:8px;vertical-align:middle}
+    tbody tr:nth-child(even){background:#f9fbff}
+    .select-col{width:36px;text-align:center}
+    td[contenteditable="true"]{outline:0}
+    td:focus{box-shadow:inset 0 0 0 2px var(--ring)}
+
+    /* Pied/statistiques */
+    .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+    .stat{background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:10px}
+    .stat b{display:block;color:var(--brand);margin-bottom:4px}
+
+    @media (max-width:760px){
+      .grid{grid-template-columns:1fr}
+      .title{font-size:18px}
+      table{font-size:13px}
+      .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+  </style>
+
+  <!-- Export PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+  <div class="wrapper" id="section_propositions">
+    <div class="title">PROPOSITIONS DE PASSAGE — Modèle</div>
+
+    <!-- En-tête administratif (modifiable) -->
+    <section class="header" id="admin">
+      <div class="grid">
+        <label>Inspection d'Académie<input id="ia" placeholder="PIKINE–GUÉDIAWAYE" /></label>
+        <label>IEF<input id="ief" placeholder="THIAROYE" /></label>
+        <label>District<input id="district" placeholder="MBAO 2" /></label>
+        <label>École<input id="ecole" placeholder="CITE NDEYE MARIE" /></label>
+        <label>Année scolaire<input id="annee" placeholder="2024 – 2025" /></label>
+        <label>Classe<input id="classe" placeholder="CM1 B" /></label>
+        <label>Enseignant(e)<input id="enseignant" placeholder="Nom Prénom" /></label>
+        <label>Téléphone<input id="tel" placeholder="77 000 00 00" /></label>
+        <label>Nature du cours<input id="nature" placeholder="Simple / CDF / CMG" /></label>
+      </div>
+      <div class="meta" id="metaRender"></div>
+    </section>
+
+    <!-- Outils -->
+    <div class="toolbar">
+      <div class="search"><input id="searchBox" placeholder="Rechercher…" /></div>
+      <button class="btn" onclick="addRow()">➕ Ajouter une ligne</button>
+      <button class="btn danger" onclick="deleteSelected()">🗑️ Supprimer la sélection</button>
+      <button class="btn secondary" onclick="recalcRanks()">🏅 Recalculer les rangs</button>
+      <button class="btn outline" onclick="exportCSV()">⬇️ Exporter CSV</button>
+      <button class="btn" onclick="toPDF()">📄 PDF</button>
+    </div>
+
+    <!-- Tableau élèves (vide, prêt à remplir) -->
+    <div class="table-wrap">
+      <table id="tablePropositions">
+        <thead>
+          <tr>
+            <th class="select-col"><input type="checkbox" id="selectAll" /></th>
+            <th>N°</th>
+            <th>PRÉNOMS</th>
+            <th>NOMS</th>
+            <th>SEXE</th>
+            <th>SCOLARITÉ</th>
+            <th>Moyenne annuelle</th>
+            <th>Rang annuel</th>
+            <th>Propositions</th>
+            <th>% de réussite</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Une première ligne vide pour démarrer -->
+          <tr>
+            <td class="select-col"><input type="checkbox" class="row-select" /></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+            <td contenteditable="true"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Statistiques (optionnel, auto) -->
+    <div class="stats">
+      <div class="stat"><b>Effectif</b><span id="st_effectif">0</span></div>
+      <div class="stat"><b>Passants</b><span id="st_passants">0</span></div>
+      <div class="stat"><b>Redoublants</b><span id="st_redoublants">0</span></div>
+      <div class="stat"><b>Abandons</b><span id="st_abandons">0</span></div>
+      <div class="stat"><b>% Réussite</b><span id="st_reussite">0%</span></div>
+    </div>
+
+  </div>
+
+  <!-- Logique JS -->
+  <script>
+    const table = document.getElementById('tablePropositions');
+    const tbody = table.tBodies[0];
+
+    // --- Filtre de recherche ---
+    document.getElementById('searchBox').addEventListener('input', (e)=>{
+      const q = e.target.value.toLowerCase();
+      for (const tr of tbody.rows){
+        const txt = tr.innerText.toLowerCase();
+        tr.style.display = txt.includes(q) ? '' : 'none';
+      }
+    });
+
+    // --- Select all ---
+    document.getElementById('selectAll').addEventListener('change', (e)=>{
+      const checks = tbody.querySelectorAll('.row-select');
+      checks.forEach(c => c.checked = e.target.checked);
+    });
+
+    // --- Ajouter / supprimer lignes ---
+    function addRow(){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="select-col"><input type="checkbox" class="row-select" /></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>
+        <td contenteditable="true"></td>`;
+      tbody.appendChild(tr);
+      updateStats();
+    }
+
+    function deleteSelected(){
+      const checks = tbody.querySelectorAll('.row-select:checked');
+      checks.forEach(ch => ch.closest('tr')?.remove());
+      updateStats();
+    }
+
+    // --- Recalcul des rangs selon "Moyenne annuelle" (desc) ---
+    function recalcRanks(){
+      const headers = Array.from(table.tHead.rows[0].cells).map(th => th.innerText.trim().toLowerCase());
+      const iM = headers.indexOf('moyenne annuelle');
+      const iR = headers.indexOf('rang annuel');
+      if(iM<0 || iR<0){ alert("Colonnes manquantes : Moyenne annuelle et/ou Rang annuel"); return; }
+      const rows = Array.from(tbody.rows);
+      const data = rows.map(tr=>{
+        const m = parseFloat((tr.cells[iM].innerText||'').replace(',', '.'));
+        return {tr, m: isNaN(m) ? -Infinity : m};
+      });
+      data.sort((a,b)=> b.m - a.m);
+      let rank = 1;
+      for(const {tr,m} of data){
+        if(m===-Infinity){ tr.cells[iR].innerText = ''; continue; }
+        tr.cells[iR].innerText = rank.toString();
+        rank++;
+      }
+      updateStats();
+    }
+
+    // --- Export CSV ---
+    function exportCSV(filename='Propositions.csv'){
+      const rows = [];
+      const headers = Array.from(table.tHead.rows[0].cells).slice(1).map(th=>th.innerText.trim());
+      rows.push(headers);
+      for(const tr of tbody.rows){
+        if(tr.style.display==='none') continue; // respecter le filtre
+        const tds = Array.from(tr.cells).slice(1).map(td => (td.innerText||'').replace(/\n/g,' ').trim());
+        rows.push(tds);
+      }
+      const csv = rows.map(r=> r.map(x => `"${x.replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // --- Export PDF ---
+    function toPDF(filename='Propositions.pdf'){
+      const el = document.getElementById('section_propositions');
+      const opt = {
+        margin:[8,8,8,8], filename,
+        image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2, useCORS:true},
+        jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+      };
+      html2pdf().set(opt).from(el).save();
+    }
+
+    // --- Stats simples (optionnelles) ---
+    function updateStats(){
+      const iPrenom = 2; // colonnes fixes selon l'en-tête ci-dessus
+      const iPropo  = 8;
+      let effectif=0, passants=0, redoublants=0, abandons=0;
+      for(const tr of tbody.rows){
+        if(tr.style.display==='none') continue;
+        const hasName = (tr.cells[iPrenom]?.innerText || '').trim() !== '';
+        if(!hasName) continue; // ne compte que les lignes renseignées
+        effectif++;
+        const prop = (tr.cells[iPropo]?.innerText || '').trim().toUpperCase();
+        if(prop === 'PASSE' || prop === 'ADMIS' || prop === 'PROMU') passants++;
+        if(prop === 'REDOUBLANT' || prop === 'RED') redoublants++;
+        if(prop === 'ABANDON') abandons++;
+      }
+      const pr = effectif? ((passants/effectif)*100).toFixed(2)+'%':'0%';
+      document.getElementById('st_effectif').textContent = effectif;
+      document.getElementById('st_passants').textContent = passants;
+      document.getElementById('st_redoublants').textContent = redoublants;
+      document.getElementById('st_abandons').textContent = abandons;
+      document.getElementById('st_reussite').textContent = pr;
+    }
+
+    // Recalcule les stats à chaque clic / saisie
+    tbody.addEventListener('input', updateStats);
+    tbody.addEventListener('click', (e)=>{
+      if(e.target.classList.contains('row-select')) return;
+      updateStats();
+    });
+
+    // Rendu compact des méta-infos saisis dans les champs
+    const inputs = ['ia','ief','district','ecole','annee','classe','enseignant','tel','nature']
+      .map(id => document.getElementById(id));
+    inputs.forEach(inp => inp.addEventListener('input', renderMeta));
+    function renderMeta(){
+      const val = id => document.getElementById(id).value.trim();
+      const meta = [
+        val('ia') && `Inspection d'Académie : <b>${val('ia')}</b>`,
+        val('ief') && `IEF : <b>${val('ief')}</b>`,
+        val('district') && `District : <b>${val('district')}</b>`,
+        val('ecole') && `Établissement : <b>${val('ecole')}</b>`,
+        val('annee') && `Année scolaire : <b>${val('annee')}</b>`,
+        val('classe') && `Classe : <b>${val('classe')}</b>`,
+        val('enseignant') && `Enseignant(e) : <b>${val('enseignant')}</b>`,
+        val('tel') && `Tél. : <b>${val('tel')}</b>`,
+        val('nature') && `Nature du cours : <b>${val('nature')}</b>`
+      ].filter(Boolean).join(' • ');
+      document.getElementById('metaRender').innerHTML = meta;
+    }
+    renderMeta();
+
+    // Exposer quelques fonctions globales (boutons)
+    window.addRow = addRow;
+    window.deleteSelected = deleteSelected;
+    window.recalcRanks = recalcRanks;
+    window.exportCSV = exportCSV;
+    window.toPDF = toPDF;
+
+    // Premier calcul
+    updateStats();
+  </script>
+</body>
+</html>
